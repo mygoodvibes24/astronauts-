@@ -4,6 +4,8 @@ import { Level, SHIP, inShip } from './level.js';
 import { Session } from './net.js';
 import { View } from './render.js';
 import { Audio } from './audio.js';
+import { TOUCH, setupTouch, stick } from './touch.js';
+import { buttonName, moveFocus, pad, pollGamepad } from './gamepad.js';
 
 const $ = (id) => document.getElementById(id);
 const audio = new Audio();
@@ -15,11 +17,14 @@ try { view = new View($('view')); } catch (e) {
 }
 
 document.body.classList.toggle('solo', !COOP);
+document.body.classList.toggle('mobile', TOUCH);
 
 const EYE = 1.62, RADIUS = 0.35, FOV_REACH = 2.9;
 const keys = new Set();
 let session = null, S, me, level;
 const settings = { sens: 1 };
+const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing */ } };
+const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 function freshState() {
   S = { g: { phase: 'orbit', planet: 'cinder', daysLeft: 3, quota: 0, filled: 0, credits: 0, day: 1, seed: 0 }, items: new Map(), pl: [], mo: [], time: 480, timer: 0 };
@@ -36,8 +41,26 @@ freshState();
 const self = () => S.pl.find((p) => p.id === session?.id);
 const isAlive = () => self()?.alive ?? true;
 const act = (a, extra) => session.send({ t: 'do', a, ...extra });
-const locked = () => document.pointerLockElement === $('view');
-const lock = () => { try { $('view').requestPointerLock()?.catch?.(() => {}); } catch { /* the pause screen stays up */ } };
+// "Locked" means the controls are live: either the mouse is captured, or play started by touch or controller.
+let touching = false, running = false, releaseTouch = () => {};
+const mouseLocked = () => document.pointerLockElement === $('view');
+const locked = () => touching || mouseLocked();
+const lock = (byController = false) => {
+  audio.start(); // iPhones only allow sound to start or resume from a tap
+  if (TOUCH || byController === true) {
+    touching = true;
+    lockChanged();
+    if (!TOUCH) return;
+    // Android can go full screen sideways. iPhones cannot, and simply skip this.
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    return;
+  }
+  try { $('view').requestPointerLock()?.catch?.(() => {}); } catch { /* the pause screen stays up */ }
+};
+const unlock = () => {
+  touching = false;
+  if (mouseLocked()) document.exitPointerLock(); else lockChanged();
+};
 
 // ---------------------------------------------------------------- messages from the world
 function onMessage(m) {
@@ -115,7 +138,7 @@ function showReport(m) {
 async function begin(how) {
   const name = $('name').value.trim();
   if (name.length < 2) { $('error').textContent = 'Enter a name with at least 2 characters'; $('name').focus(); return; }
-  try { localStorage.setItem('astronaut-name', name); } catch { /* private browsing */ }
+  remember('astronaut-name', name);
   audio.start();
   $('error').textContent = '';
   const buttons = $('menu').querySelectorAll('button');
@@ -130,7 +153,7 @@ async function begin(how) {
     $('hud').hidden = false;
     $('log').replaceChildren();
     showPause('CLICK TO LOCK THE MOUSE');
-    lock();
+    lock(padMode);
     if (s.code) log(`ROOM CODE: ${s.code}`);
   } catch (e) {
     s.close();
@@ -143,7 +166,7 @@ function toMenu(reason = '') {
   session?.close();
   session = null;
   audio.ambience({});
-  document.exitPointerLock?.();
+  unlock();
   for (const id of ['hud', 'pause', 'terminal', 'crew', 'report', 'over', 'chat']) $(id).hidden = true;
   $('menu').hidden = false;
   $('error').textContent = reason;
@@ -160,20 +183,24 @@ function showPause(title) {
 $('solo').onclick = () => begin('solo');
 $('create').onclick = () => begin('create');
 $('joinform').onsubmit = (e) => { e.preventDefault(); begin('join'); };
-$('resume').onclick = lock;
+$('resume').onclick = () => lock(padMode);
 $('quit').onclick = () => toMenu();
 $('volume').oninput = (e) => audio.setVolume(+e.target.value);
 $('sens').oninput = (e) => { settings.sens = +e.target.value; };
-$('closeterm').onclick = () => { closeTerminal(); lock(); };
-try { $('name').value = localStorage.getItem('astronaut-name') || ''; } catch { /* private browsing */ }
+$('closeterm').onclick = () => { closeTerminal(); lock(padMode); };
+$('name').value = recall('astronaut-name') || '';
 
-document.addEventListener('pointerlockchange', () => {
+function lockChanged() {
+  releaseTouch();
   if (!session) return;
   if (locked()) { $('pause').hidden = true; return; }
   keys.clear();
   closeChat();
   if ($('terminal').hidden) showPause('PAUSED');
-});
+}
+document.addEventListener('pointerlockchange', lockChanged);
+// Leaving the app or locking the phone pauses the game.
+document.addEventListener('visibilitychange', () => { if (document.hidden && touching) unlock(); });
 $('view').addEventListener('click', () => { if (session && !locked() && $('terminal').hidden) lock(); });
 
 // ---------------------------------------------------------------- input
@@ -203,7 +230,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyG') act('drop');
   if (e.code === 'KeyC') me.crouch = !me.crouch;
-  if (e.code === 'KeyF' && me.battery > 0.01) { me.light = !me.light; audio.play('pickup', 0.3); }
+  if (e.code === 'KeyF') toggleLight();
   if (/^Digit[1-4]$/.test(e.code)) select(+e.code[5] - 1);
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Tab') $('crew').hidden = true; });
@@ -211,18 +238,112 @@ addEventListener('blur', () => { keys.clear(); $('crew').hidden = true; });
 addEventListener('beforeunload', (e) => { if (session) e.preventDefault(); });
 addEventListener('contextmenu', (e) => { if (session) e.preventDefault(); });
 addEventListener('mousemove', (e) => {
-  if (!locked()) return;
+  if (!mouseLocked()) return;
   const k = 0.0022 * settings.sens;
   me.yaw -= e.movementX * k;
   me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - e.movementY * k));
 });
 addEventListener('wheel', (e) => { if (locked() && isAlive() && e.deltaY) select((me.sel + (e.deltaY > 0 ? 1 : SLOTS - 1)) % SLOTS); });
 addEventListener('mousedown', (e) => {
-  if (!locked()) return;
+  if (!mouseLocked()) return;
   if (!isAlive()) { me.watch++; return; }
   if (e.button === 0) act('use');
-  if (e.button === 2 && me.scanWait <= 0) { me.scan = 3; me.scanWait = 1; audio.play('scan', 0.5); }
+  if (e.button === 2) scan();
 });
+function scan() { if (me.scanWait <= 0) { me.scan = 3; me.scanWait = 1; audio.play('scan', 0.5); } }
+function toggleLight() { if (me.battery > 0.01) { me.light = !me.light; audio.play('pickup', 0.3); } }
+
+const buttons = {
+  use: interact, item: () => act('use'), drop: () => act('drop'), light: toggleLight, scan,
+  crouch: () => { me.crouch = !me.crouch; if (me.crouch) running = false; },
+  run: () => { running = !running; },
+  prev: () => select((me.sel + SLOTS - 1) % SLOTS), next: () => select((me.sel + 1) % SLOTS),
+};
+// Shared by the on-screen buttons and controllers.
+function press(name, down) {
+  if (!session || !name) return;
+  if (name === 'jump') { if (down && locked() && isAlive()) keys.add('Space'); else keys.delete('Space'); return; }
+  if (!down || !locked()) return;
+  if (name === 'pause') unlock();
+  else if (!isAlive()) me.watch++;
+  else buttons[name]();
+}
+
+// ---------------------------------------------------------------- controllers
+let padMode = false; // true while a controller was the last thing used
+let padSeen = false, focusIndex = 0;
+function setPadMode(on) {
+  if (padMode === on) return;
+  padMode = on;
+  document.body.classList.toggle('padmode', on);
+  renderTerminal();
+}
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { setPadMode(false); if (session && !session.paused) audio.start(); }, true);
+
+function gamepadFrame(dt, now) {
+  const p = pollGamepad(now);
+  if (pad.connected !== padSeen) {
+    padSeen = pad.connected;
+    showPadStatus();
+    if (session) log(pad.connected ? 'CONTROLLER CONNECTED' : 'CONTROLLER DISCONNECTED');
+    if (!pad.connected && touching && padMode) unlock();
+  }
+  if (p.active) setPadMode(true);
+  if (!pad.connected) return;
+  if (session && locked()) {
+    const k = 2.7 * settings.sens * dt;
+    me.yaw -= pad.lookX * Math.abs(pad.lookX) ** 0.5 * k;
+    me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - pad.lookY * Math.abs(pad.lookY) ** 0.5 * k * 0.75));
+    for (const b of p.up) press(buttonName(b), false);
+    for (const b of p.down) press(buttonName(b), true);
+    return;
+  }
+  if (!padMode) return;
+  const screen = ['terminal', 'pause', 'menu'].map($).find((s) => !s.hidden);
+  if (!screen) return;
+  const list = [...screen.querySelectorAll('button, input, summary')].filter((el) => !el.disabled && el.offsetParent);
+  if (!list.includes(document.activeElement)) (list[Math.min(focusIndex, list.length - 1)] || list[0])?.focus();
+  const el = document.activeElement;
+  if (p.nav) {
+    if (el.type === 'range' && /left|right/.test(p.nav)) { p.nav === 'left' ? el.stepDown() : el.stepUp(); el.dispatchEvent(new Event('input')); }
+    else moveFocus(list, p.nav);
+  }
+  focusIndex = Math.max(0, list.indexOf(document.activeElement));
+  if (p.down.includes(0)) el.click();
+  else if (session && (p.down.includes(1) || p.down.includes(9))) { if (screen.id === 'terminal') closeTerminal(); lock(true); }
+}
+
+// ---------------------------------------------------------------- phone controls on or off
+let phoneControls = recall('astronaut-phone-controls') !== 'off';
+function showPadStatus() {
+  document.body.classList.toggle('nopad', !phoneControls);
+  for (const b of document.querySelectorAll('.padtoggle')) b.textContent = `PHONE CONTROLS: ${phoneControls ? 'ON' : 'OFF'}`;
+  $('padstatus').textContent = pad.connected ? 'Controller connected'
+    : TOUCH && !phoneControls ? 'Connect a controller, then press any button on it' : '';
+}
+for (const b of document.querySelectorAll('.padtoggle')) b.onclick = () => {
+  phoneControls = !phoneControls;
+  remember('astronaut-phone-controls', phoneControls ? 'on' : 'off');
+  releaseTouch();
+  showPadStatus();
+};
+showPadStatus();
+
+if (TOUCH) {
+  releaseTouch = setupTouch({
+    press,
+    look(dx, dy) {
+      if (!locked()) return;
+      const k = 0.0052 * settings.sens;
+      me.yaw -= dx * k;
+      me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * k));
+    },
+    slot(i) { if (locked() && isAlive()) select(i); },
+  });
+  $('closeterm').textContent = 'CLOSE';
+  // Stop pinch zoom and long-press menus from interrupting play.
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+}
 
 // The host must know the slot before a drop or use, so tell it straight away.
 function select(i) { me.sel = i; sendPose(); }
@@ -276,7 +397,7 @@ function aimed() {
 function interact() { aimed()?.run(); }
 
 // ---------------------------------------------------------------- terminal
-function openTerminal() { $('terminal').hidden = false; keys.clear(); renderTerminal(); document.exitPointerLock(); }
+function openTerminal() { $('terminal').hidden = false; keys.clear(); renderTerminal(); unlock(); }
 function closeTerminal() { $('terminal').hidden = true; if (session && !locked()) showPause('PAUSED'); }
 
 function rowButton(title, price, note, enabled, on, run) {
@@ -297,7 +418,7 @@ function renderTerminal() {
     return rowButton(p.name, here ? 'COURSE SET' : p.cost || 'FREE', `Hazard ${p.hazard}. ${p.blurb}`,
       orbit && !here && g.credits >= p.cost && (g.daysLeft > 0 || p.depot), here, () => act('route', { planet: key }));
   }));
-  $('store').replaceChildren(...Object.entries(GEAR).map(([kind, d]) => rowButton(d.name, d.price, d.blurb, g.credits >= d.price, false, () => act('buy', { kind }))));
+  $('store').replaceChildren(...Object.entries(GEAR).map(([kind, d]) => rowButton(d.name, d.price, d.blurb.replace('LMB', padMode ? 'Right trigger' : TOUCH && phoneControls ? 'USE ITEM' : TOUCH ? 'Right trigger' : 'LMB'), g.credits >= d.price, false, () => act('buy', { kind }))));
 }
 const shipScrap = () => [...S.items.values()].reduce((s, i) => s + (SCRAP[i.kind] && !i.holder && inShip(i) ? i.value : 0), 0);
 
@@ -307,15 +428,15 @@ const carried = () => (self()?.slots || []).map((s) => S.items.get(s)).filter(Bo
 function move(dt) {
   const items = carried(), weight = items.reduce((s, i) => s + itemDef(i.kind).weight, 0);
   const slow = 1 / (1 + weight / 90), active = locked() && !chatting();
-  const f = active ? (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) : 0;
-  const s = active ? (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) : 0;
-  const moving = !!(f || s);
-  const sprint = moving && active && keys.has('ShiftLeft') && !me.tired && f > 0;
+  const f = active ? stick.y + pad.y + (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) : 0;
+  const s = active ? stick.x + pad.x + (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) : 0;
+  const push = Math.min(1, Math.hypot(f, s)), moving = push > 0.15;
+  const sprint = moving && active && (running || keys.has('ShiftLeft')) && !me.tired && f > 0.3;
   if (sprint) me.crouch = false;
   me.stamina = Math.max(0, Math.min(1, me.stamina + (sprint ? -dt / (7 * slow) : dt / (moving ? 11 : 6))));
   if (me.stamina === 0) me.tired = true;
   if (me.stamina > 0.25) me.tired = false;
-  const speed = (me.crouch ? 2 : sprint ? 6.6 : 4) * slow;
+  const speed = moving ? (me.crouch ? 2 : sprint ? 6.6 : 4) * slow * push : 0;
   me.mv = !moving ? 0 : me.crouch ? 1 : sprint ? 3 : 2;
 
   const len = Math.hypot(f, s) || 1, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
@@ -399,13 +520,25 @@ function hud(dt) {
   if (!alive) { text('cause', me.cause || ''); text('spectate', S.pl.some((q) => q.alive) ? `WATCHING ${me.watching || ''} - CLICK TO SWITCH` : ''); }
   $('cross').hidden = $('slots').hidden = !alive;
   const t = alive && locked() ? aimed() : null;
-  text('prompt', t ? `[E] ${t.label}` : '');
+  text('prompt', t ? `${padMode ? (pad.playstation ? '[SQUARE] ' : '[X] ') : TOUCH ? '' : '[E] '}${t.label}` : '');
+  if (TOUCH) touchHud(alive, p, !!t);
   view.setHeld(alive ? S.items.get(p.slots[me.sel]) : null);
   if (!$('crew').hidden) text('crew', `CREW\n\n${S.pl.map((q) => `${(q.name + (q.id === session.id ? ' (you)' : '')).padEnd(24)}${q.alive ? 'ALIVE' : 'DEAD'}`).join('\n')}`);
 
   me.scan = Math.max(0, me.scan - dt);
   me.scanWait -= dt;
   labels(alive);
+}
+
+function touchHud(alive, p, target) {
+  const kind = S.items.get(p.slots[me.sel])?.kind, set = (name, cls, on) => document.querySelector(`#pad [data-do=${name}]`).classList.toggle(cls, on);
+  $('pad').hidden = !alive;
+  set('use', 'ready', target);
+  set('item', 'off', !['shovel', 'medkit', 'flare'].includes(kind));
+  set('drop', 'off', !kind);
+  set('run', 'on', running);
+  set('crouch', 'on', me.crouch);
+  set('light', 'on', me.light);
 }
 
 function labels(alive) {
@@ -465,6 +598,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const paused = updatePause(), dt = paused ? 0 : Math.min(0.1, Math.max(0, (t - last) / 1000)), now = clock += dt;
   last = t;
+  gamepadFrame(dt || 0.016, t / 1000);
   if (session && !paused) {
     if (isAlive()) {
       move(dt);

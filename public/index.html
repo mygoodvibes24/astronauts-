@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#020304">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>ASTRONAUTS</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -11,6 +15,8 @@
 <canvas id="view"></canvas>
 
 <div id="hud" hidden>
+  <div id="zone" class="touch"></div>
+  <div id="stick" class="touch" hidden><i></i></div>
   <div id="cross"></div>
   <div id="labels"></div>
   <div id="prompt"></div>
@@ -25,6 +31,12 @@
   <div id="log"></div>
   <form id="chat" hidden><input maxlength="120" autocomplete="off" placeholder="Message... (Enter - send, Esc - close)"></form>
   <div id="slots"></div>
+  <button id="pausebtn" class="touch" data-do="pause" aria-label="Pause">II</button>
+  <div id="pad" class="touch">
+    <button data-do="light">LIGHT</button><button data-do="scan">SCAN</button><button data-do="drop">DROP</button>
+    <button data-do="crouch">CROUCH</button><button data-do="run">RUN</button><button data-do="jump">JUMP</button>
+    <button data-do="item">USE ITEM</button><button data-do="use">GRAB</button>
+  </div>
   <div id="dead" hidden><b>YOU DIED</b><span id="cause"></span><small id="spectate"></small></div>
 </div>
 
@@ -35,8 +47,11 @@
   <button id="solo">PLAY</button>
   <button id="create" class="coop">CREATE ROOM</button>
   <form id="joinform" class="coop"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>JOIN ROOM</button></form>
+  <button class="touch padtoggle"></button>
   <p id="error" role="alert"></p>
-  <table>
+  <p id="padstatus"></p>
+  <p class="touch help">Left thumb: move. Right thumb: look.<br>GRAB picks things up, opens doors and pulls the lever.<br>Turn your phone sideways for the best view.</p>
+  <table class="desktop">
     <tr><td>WASD / MOUSE</td><td>Move / look</td><td>SHIFT</td><td>Sprint</td></tr>
     <tr><td>C</td><td>Crouch (quiet)</td><td>SPACE</td><td>Jump</td></tr>
     <tr><td>E</td><td>Pick up / use</td><td>G</td><td>Drop</td></tr>
@@ -44,14 +59,24 @@
     <tr><td>LEFT CLICK</td><td>Use held item</td><td>RIGHT CLICK</td><td>Scan</td></tr>
     <tr class="coop"><td>T</td><td>Chat</td><td>TAB</td><td>Crew list</td></tr>
   </table>
+  <details><summary>CONTROLLER BUTTONS</summary>
+  <table>
+    <tr><td>LEFT STICK</td><td>Move (press in: run)</td><td>RIGHT STICK</td><td>Look</td></tr>
+    <tr><td>X / SQUARE</td><td>Grab / use</td><td>A / CROSS</td><td>Jump</td></tr>
+    <tr><td>B / CIRCLE</td><td>Crouch</td><td>Y / TRIANGLE</td><td>Flashlight</td></tr>
+    <tr><td>RIGHT TRIGGER</td><td>Use held item</td><td>LEFT TRIGGER</td><td>Scan</td></tr>
+    <tr><td>BUMPERS</td><td>Choose item</td><td>D-PAD DOWN</td><td>Drop</td></tr>
+    <tr><td>MENU / OPTIONS</td><td>Pause</td><td></td><td></td></tr>
+  </table></details>
   <p class="ver">v1.0</p>
 </section>
 
 <section id="pause" class="screen" hidden>
   <h2 id="pausetitle">CLICK TO LOCK THE MOUSE</h2>
   <button id="resume">BACK TO GAME</button>
+  <button class="touch padtoggle"></button>
   <label>VOLUME <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
-  <label>MOUSE SPEED <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
+  <label>LOOK SPEED <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
   <p id="goal"></p>
   <button id="quit" class="dim">LEAVE GAME</button>
 </section>

@@ -2,8 +2,9 @@
 import * as THREE from '../vendor/three.module.js';
 import { CELL, DUSK, DAY_START, PLANETS, SUIT_COLORS, itemDef } from './config.js';
 import { SHIP, rng } from './level.js';
+import { TOUCH } from './touch.js';
 
-const LINES = 400; // vertical resolution of the 3D view
+const LINES = TOUCH ? 320 : 400; // vertical resolution of the 3D view
 const WALL = 3.6;
 const { MathUtils: M } = THREE;
 
@@ -337,6 +338,7 @@ export class View {
 
   resize() {
     const aspect = innerWidth / Math.max(1, innerHeight), w = Math.round(LINES * aspect);
+    this.cam.fov = aspect < 1 ? 92 : 72; // upright phones need a taller view to see anything at the sides
     this.gl.setSize(w, LINES, false);
     this.target.setSize(w, LINES);
     this.postMat.uniforms.size.value.set(w, LINES);

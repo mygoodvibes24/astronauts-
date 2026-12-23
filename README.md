@@ -4,7 +4,7 @@ A single-player, first-person survival horror game. Land on hostile planets, dra
 
 ## Play
 
-**[Play in your browser](https://mygoodvibes24.github.io/astronauts-/)** (desktop, keyboard and mouse)
+**[Play in your browser](https://mygoodvibes24.github.io/astronauts-/)** (computer, iPhone, iPad or Android)
 
 ### Run it yourself
 
@@ -41,6 +41,10 @@ Each body left behind costs 10% of your credits. Progress is not saved between s
 | F | Flashlight (recharges on the ship) |
 | Esc | Pause |
 
+On a phone or tablet, the left thumb moves and the right thumb looks. Buttons cover everything else, and you tap a slot to choose an item. Turn the phone sideways for the best view.
+
+Controllers work on phones and computers. Connect one by Bluetooth or USB and press any button on it. The button list is on the main menu. On a phone, **PHONE CONTROLS** on the main menu or pause screen hides the on-screen buttons.
+
 ## Monsters (spoilers)
 
 | Name | How to survive |
@@ -65,6 +69,8 @@ Online co-op for up to 4 players is built but switched off. Set `COOP` to `true`
 | `public/js/net.js` | Solo, host and guest sessions |
 | `public/js/render.js`, `audio.js` | Models, lighting and sound, all made in code |
 | `public/js/main.js` | Input, movement and interface |
+| `public/js/touch.js` | Phone and tablet controls |
+| `public/js/gamepad.js` | Controllers |
 | `server.js` | Static files and room relay |
 
 Run the tests with `npm test`. [Three.js](https://threejs.org) is included in `public/vendor` under its MIT license.
