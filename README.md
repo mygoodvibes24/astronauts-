@@ -1,6 +1,6 @@
 # ASTRONAUTS
 
-A first-person co-op survival horror game for 1 to 4 players. Land on hostile planets, drag scrap out of dead facilities, and meet the Company's quota before the deadline.
+A single-player, first-person survival horror game. Land on hostile planets, drag scrap out of dead facilities, and meet the Company's quota before the deadline.
 
 ## Play
 
@@ -11,16 +11,9 @@ npm install
 npm start
 ```
 
-Open http://localhost:3000 in a desktop browser, enter a name and choose **PLAY SOLO**.
+Open http://localhost:3000 in a desktop browser, enter a name and choose **PLAY**.
 
-### Play with friends
-
-1. One player chooses **CREATE ROOM** and shares the 4-letter code shown at the top right.
-2. The others open the same address, type the code and choose **JOIN ROOM**.
-
-Everyone must reach the same server. On one network, friends open `http://<your computer's IP>:3000`. To play over the internet, run it on any host that supports Node and WebSockets (set `PORT` if needed).
-
-The room creator's browser runs the world. Keep that tab visible, because browsers slow down hidden tabs, and the run ends if that player leaves.
+Keep the tab visible while you play, because browsers slow down hidden tabs.
 
 ## How a run works
 
@@ -42,7 +35,7 @@ Each body left behind costs 10% of your credits. Progress is not saved between s
 | 1-4 or wheel | Choose item |
 | Left click / right click | Use held item / scan |
 | F | Flashlight (recharges on the ship) |
-| T / Tab / Esc | Chat / crew list / pause |
+| Esc | Pause menu (the game keeps running) |
 
 ## Monsters (spoilers)
 
@@ -53,6 +46,10 @@ Each body left behind costs 10% of your credits. Progress is not saved between s
 | STATUE | It moves only when nobody is looking. |
 | SKITTER | Two shovel hits. |
 | DUNE MAW | Comes out at dusk. When the ground shakes, run. |
+
+## Co-op
+
+Online co-op for up to 4 players is built but switched off. Set `COOP` to `true` in `public/js/config.js` to show the room menu, chat (T) and crew list (Tab). Everyone must open the same server, and the room creator's browser runs the world.
 
 ## Code
 

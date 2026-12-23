@@ -32,9 +32,9 @@
   <h1>ASTRONAUTS</h1>
   <p class="sub">EXPENDABLE CREW WANTED</p>
   <input id="name" maxlength="16" placeholder="Enter your name" autocomplete="off" aria-label="Your name">
-  <button id="solo">PLAY SOLO</button>
-  <button id="create">CREATE ROOM</button>
-  <form id="joinform"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>JOIN ROOM</button></form>
+  <button id="solo">PLAY</button>
+  <button id="create" class="coop">CREATE ROOM</button>
+  <form id="joinform" class="coop"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>JOIN ROOM</button></form>
   <p id="error" role="alert"></p>
   <table>
     <tr><td>WASD / MOUSE</td><td>Move / look</td><td>SHIFT</td><td>Sprint</td></tr>
@@ -42,7 +42,7 @@
     <tr><td>E</td><td>Pick up / use</td><td>G</td><td>Drop</td></tr>
     <tr><td>F</td><td>Flashlight</td><td>1-4 / WHEEL</td><td>Choose item</td></tr>
     <tr><td>LEFT CLICK</td><td>Use held item</td><td>RIGHT CLICK</td><td>Scan</td></tr>
-    <tr><td>T</td><td>Chat</td><td>TAB</td><td>Crew list</td></tr>
+    <tr class="coop"><td>T</td><td>Chat</td><td>TAB</td><td>Crew list</td></tr>
   </table>
   <p class="ver">v1.0</p>
 </section>

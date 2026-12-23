@@ -1,5 +1,8 @@
 // Game data and tuning. Everything here is shared by the simulation and the client.
 
+// Set to true to show the co-op menu (rooms, chat and crew list).
+export const COOP = false;
+
 export const CELL = 4; // metres per facility grid cell
 export const WORLD_RADIUS = 150;
 export const DAY_START = 8 * 60;

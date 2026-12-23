@@ -1,7 +1,7 @@
 {
   "name": "astronauts",
   "version": "1.0.0",
-  "description": "First-person co-op survival horror: an expendable crew scavenges hostile planets to meet quota.",
+  "description": "First-person survival horror: an expendable astronaut scavenges hostile planets to meet quota.",
   "type": "module",
   "private": true,
   "engines": { "node": ">=20" },

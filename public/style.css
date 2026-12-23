@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
+[hidden], .solo .coop { display: none !important; }
 :root { --ink: #ffb35c; --cool: #7dffd0; --bad: #ff5a3c; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #020304; color: var(--ink); font: 15px/1.4 "Courier New", ui-monospace, monospace; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }

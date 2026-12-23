@@ -1,5 +1,5 @@
 // Client: input, movement, interaction and interface.
-import { DUSK, GEAR, NOISE, PLANETS, SCRAP, SELL_RATE, SLOTS, SUIT_COLORS, itemDef } from './config.js';
+import { COOP, DUSK, GEAR, NOISE, PLANETS, SCRAP, SELL_RATE, SLOTS, SUIT_COLORS, itemDef } from './config.js';
 import { Level, SHIP, inShip } from './level.js';
 import { Session } from './net.js';
 import { View } from './render.js';
@@ -13,6 +13,8 @@ try { view = new View($('view')); } catch (e) {
   for (const id of ['solo', 'create']) $(id).disabled = true;
   throw e;
 }
+
+document.body.classList.toggle('solo', !COOP);
 
 const EYE = 1.62, RADIUS = 0.35, FOV_REACH = 2.9;
 const keys = new Set();
@@ -194,8 +196,8 @@ addEventListener('keydown', (e) => {
   if (['Tab', 'Space', 'KeyT'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === 'KeyT') { keys.clear(); $('chat').hidden = false; $('chat').firstElementChild.focus(); }
-  if (e.code === 'Tab') $('crew').hidden = false;
+  if (COOP && e.code === 'KeyT') { keys.clear(); $('chat').hidden = false; $('chat').firstElementChild.focus(); }
+  if (COOP && e.code === 'Tab') $('crew').hidden = false;
   if (!isAlive()) return;
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyG') act('drop');
