@@ -4,6 +4,10 @@ A single-player, first-person survival horror game. Land on hostile planets, dra
 
 ## Play
 
+**[Play in your browser](https://mygoodvibes24.github.io/astronauts-/)** (desktop, keyboard and mouse)
+
+### Run it yourself
+
 You need [Node.js](https://nodejs.org) 20 or newer.
 
 ```
