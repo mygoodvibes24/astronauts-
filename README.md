@@ -1,6 +1,6 @@
 # ASTRONAUTS
 
-A single-player, first-person survival horror game. Land on hostile planets, drag scrap out of dead facilities, and meet the Company's quota before the deadline.
+A single-player, third-person, low-poly survival horror game. Land on hostile planets, drag scrap out of dead facilities, and meet the Company's quota before the deadline.
 
 ## Play
 
@@ -68,6 +68,7 @@ Online co-op for up to 4 players is built but switched off. Set `COOP` to `true`
 | `public/js/sim.js` | The world: rules, monsters, economy |
 | `public/js/net.js` | Solo, host and guest sessions |
 | `public/js/render.js`, `audio.js` | Models, lighting and sound, all made in code |
+| `public/js/ship.js` | The ship, inside and out |
 | `public/js/main.js` | Input, movement and interface |
 | `public/js/touch.js` | Phone and tablet controls |
 | `public/js/gamepad.js` | Controllers |

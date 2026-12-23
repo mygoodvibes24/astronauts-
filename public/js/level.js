@@ -28,6 +28,11 @@ export const SHIP_WALLS = [
   box(-4.3, -6.3, -4, 6.3), box(4, -6.3, 4.3, 6.3), box(-4.3, -6.3, 4.3, -6),
   box(-4.3, 6, -SHIP.doorHalf, 6.3), box(SHIP.doorHalf, 6, 4.3, 6.3),
   box(-4, -4.8, -2.9, -3.6), box(2.9, -4.8, 4, -3.6), // lever and terminal consoles
+  box(-3.8, -6, 3.8, -5.35),                          // dash
+  box(-1.45, -4.8, -0.75, -4), box(0.75, -4.8, 1.45, -4), // pilot seats
+  box(-4, 4.65, -2.9, 6), box(2.9, 4.65, 4, 6),       // reactors
+  box(-4, 0.4, -3.45, 3.6), box(3.45, 1.8, 4, 4.2),   // suit lockers, cargo shelves
+  box(-6.3, -2.8, -4.3, 5.6), box(4.3, -2.8, 6.3, 5.6), box(-2.6, -11, 2.6, -6.3), // engines and nose
 ];
 export const SHIP_DOOR = box(-SHIP.doorHalf, 6, SHIP.doorHalf, 6.3);
 

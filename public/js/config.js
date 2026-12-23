@@ -79,7 +79,7 @@ export const SCRAP = Object.fromEntries([
   ['idol', 'GOLDEN IDOL', 55, 90, 22, 'idol', '#f0b429'],
 ].map(([k, name, min, max, weight, shape, color]) => [k, { name, min, max, weight, shape, color }]));
 
-export const BODY = { name: 'CREW MEMBER', weight: 30, shape: 'body', color: '#d9742b' };
+export const BODY = { name: 'CREW MEMBER', weight: 30, shape: 'body', color: '#d3d1c8' };
 
 export const itemDef = (kind) => GEAR[kind] || SCRAP[kind] || BODY;
 

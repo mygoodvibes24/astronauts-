@@ -2,13 +2,14 @@
 import * as THREE from '../vendor/three.module.js';
 import { CELL, DUSK, DAY_START, PLANETS, SUIT_COLORS, itemDef } from './config.js';
 import { SHIP, rng } from './level.js';
+import { buildShip } from './ship.js';
 import { TOUCH } from './touch.js';
 
 const LINES = TOUCH ? 320 : 400; // vertical resolution of the 3D view
 const WALL = 3.6;
 const { MathUtils: M } = THREE;
 
-function texture(size, paint, repeat) {
+export function texture(size, paint, repeat) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   paint(c.getContext('2d'), size, rng(size * 31 + paint.toString().length));
@@ -55,7 +56,7 @@ const TEX = {
 };
 
 const cache = new Map();
-function mat(color, opts = {}) {
+export function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
   if (!cache.has(key)) {
     const { tex, glow, ...rest } = opts;
@@ -71,7 +72,7 @@ const GEO = {
   plane: new THREE.PlaneGeometry(1, 1),
 };
 const SHARED = new Set(Object.values(GEO));
-function part(parent, geo, color, [x, y, z], [sx, sy, sz], opts, rot) {
+export function part(parent, geo, color, [x, y, z], [sx, sy, sz], opts, rot) {
   const m = new THREE.Mesh(GEO[geo], typeof color === 'string' ? mat(color, opts) : color);
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);
@@ -79,7 +80,7 @@ function part(parent, geo, color, [x, y, z], [sx, sy, sz], opts, rot) {
   parent.add(m);
   return m;
 }
-function sign(text, color = '#9dffd2', w = 2, h = 0.5) {
+export function sign(text, color = '#9dffd2', w = 2, h = 0.5) {
   const c = document.createElement('canvas');
   c.width = 128; c.height = Math.round(128 * h / w);
   const g = c.getContext('2d');
@@ -94,33 +95,98 @@ function sign(text, color = '#9dffd2', w = 2, h = 0.5) {
 }
 
 // ---------------------------------------------------------------- models
-function astronaut(color) {
-  const g = new THREE.Group(), suit = SUIT_COLORS[color], limb = {};
-  part(g, 'box', suit, [0, 1.05, 0], [0.56, 0.66, 0.34]);
-  part(g, 'box', '#3a3d40', [0, 0.76, 0], [0.58, 0.1, 0.36]);
-  part(g, 'box', '#d8d5ca', [0, 1.1, 0.27], [0.46, 0.6, 0.24]);
-  part(g, 'cyl', '#8d9599', [0.13, 1.1, 0.42], [0.16, 0.5, 0.16]);
-  part(g, 'cyl', '#8d9599', [-0.13, 1.1, 0.42], [0.16, 0.5, 0.16]);
-  const head = limb.head = new THREE.Group();
-  head.position.y = 1.58;
-  part(head, 'ball', '#e4e1d6', [0, 0, 0], [0.5, 0.5, 0.5]);
-  part(head, 'ball', '#16323a', [0, 0.01, -0.09], [0.4, 0.33, 0.4]);
-  part(head, 'box', '#fff3c4', [0.24, 0.12, -0.1], [0.07, 0.07, 0.12], { glow: true });
-  g.add(head);
+// A bulky white exploration suit. The crew colour shows on the arm bands, patch and helmet stripe.
+export function astronaut(color) {
+  const g = new THREE.Group(), accent = SUIT_COLORS[color], limb = {};
+  const WHITE = '#d3d1c8', SHADE = '#a5a59f', DARK = '#33383c', METAL = '#7d868b';
+  const box = (to, c, p, s, r) => part(to, 'box', c, p, s, {}, r);
+
+  // Torso
+  box(g, WHITE, [0, 1.17, 0], [0.54, 0.46, 0.34]);
+  box(g, WHITE, [0, 0.9, 0], [0.46, 0.2, 0.31]);
+  box(g, SHADE, [0, 0.995, 0], [0.5, 0.05, 0.335]);
+  box(g, DARK, [0, 0.79, 0], [0.49, 0.08, 0.34]);
+  box(g, METAL, [0, 0.79, -0.18], [0.12, 0.07, 0.03]);
+  // Chest control unit, straps and patch
+  box(g, SHADE, [0, 1.12, -0.2], [0.28, 0.19, 0.1]);
+  box(g, DARK, [0, 1.15, -0.255], [0.2, 0.07, 0.02]);
+  part(g, 'box', '#5ff0dc', [-0.05, 1.15, -0.268], [0.07, 0.035, 0.01], { glow: true });
+  part(g, 'box', '#ff5a3c', [0.06, 1.15, -0.268], [0.03, 0.035, 0.01], { glow: true });
+  for (const x of [-0.07, 0, 0.07]) box(g, METAL, [x, 1.075, -0.26], [0.035, 0.035, 0.03]);
+  for (const s of [-1, 1]) box(g, DARK, [s * 0.18, 1.22, -0.005], [0.06, 0.38, 0.36]);
+  box(g, accent, [-0.2, 1.33, -0.18], [0.1, 0.07, 0.02]);
+  // Life-support pack
+  box(g, WHITE, [0, 1.16, 0.3], [0.48, 0.6, 0.24]);
+  box(g, SHADE, [0, 1.49, 0.29], [0.4, 0.08, 0.2]);
+  box(g, SHADE, [0, 0.89, 0.31], [0.38, 0.08, 0.2]);
   for (const s of [-1, 1]) {
-    const arm = new THREE.Group(), leg = new THREE.Group();
-    arm.position.set(s * 0.37, 1.32, 0);
-    part(arm, 'box', suit, [0, -0.26, 0], [0.17, 0.56, 0.2]);
-    part(arm, 'box', '#3a3d40', [0, -0.58, 0], [0.18, 0.14, 0.2]);
-    leg.position.set(s * 0.15, 0.74, 0);
-    part(leg, 'box', suit, [0, -0.3, 0], [0.22, 0.6, 0.25]);
-    part(leg, 'box', '#3a3d40', [0, -0.65, -0.04], [0.24, 0.17, 0.36]);
+    part(g, 'cyl', METAL, [s * 0.13, 1.14, 0.44], [0.17, 0.42, 0.17]);
+    box(g, accent, [s * 0.13, 1.27, 0.445], [0.175, 0.04, 0.175]);
+  }
+  part(g, 'box', '#ffcf66', [0, 1.4, 0.43], [0.1, 0.04, 0.03], { glow: true });
+
+  // Helmet: wide clear visor with a lit face inside
+  part(g, 'cyl', METAL, [0, 1.42, 0], [0.38, 0.07, 0.38]);
+  const head = limb.head = new THREE.Group();
+  head.position.y = 1.63;
+  part(head, 'ball', WHITE, [0, 0, 0.02], [0.52, 0.5, 0.52]);
+  box(head, SHADE, [0, 0.02, -0.17], [0.42, 0.34, 0.12]);
+  box(head, '#10181c', [0, 0.02, -0.215], [0.36, 0.28, 0.06]);
+  box(head, '#b98463', [0, 0.0, -0.235], [0.17, 0.2, 0.04]);
+  box(head, '#3b2a20', [0, 0.105, -0.237], [0.18, 0.05, 0.045]);
+  for (const s of [-1, 1]) {
+    box(head, '#1b1512', [s * 0.045, 0.03, -0.258], [0.03, 0.02, 0.01]);
+    part(head, 'box', '#e9fbff', [s * 0.16, 0.02, -0.25], [0.018, 0.2, 0.012], { glow: true });
+    box(head, DARK, [s * 0.25, 0, 0.02], [0.05, 0.17, 0.17]);
+  }
+  part(head, 'box', '#9fd8e8', [0, 0.02, -0.27], [0.36, 0.28, 0.01], { transparent: true, opacity: 0.22 });
+  box(head, accent, [0, 0.24, 0.03], [0.08, 0.04, 0.32]);
+  part(head, 'box', '#fff3c4', [0.27, 0.13, -0.1], [0.06, 0.07, 0.12], { glow: true });
+  g.add(head);
+
+  for (const s of [-1, 1]) {
+    // Arms: shoulder, elbow
+    const arm = new THREE.Group(), fore = new THREE.Group();
+    arm.position.set(s * 0.36, 1.32, 0);
+    part(arm, 'ball', WHITE, [0, -0.01, 0], [0.26, 0.25, 0.27]);
+    box(arm, WHITE, [s * 0.01, -0.16, 0], [0.18, 0.26, 0.2]);
+    box(arm, accent, [s * 0.01, -0.15, 0], [0.19, 0.05, 0.21]);
+    fore.position.set(s * 0.01, -0.29, 0);
+    box(fore, SHADE, [0, 0, 0], [0.16, 0.06, 0.18]);
+    box(fore, WHITE, [0, -0.14, 0], [0.17, 0.23, 0.19]);
+    part(fore, 'cyl', METAL, [0, -0.265, 0], [0.18, 0.04, 0.18]);
+    box(fore, DARK, [0, -0.35, 0], [0.13, 0.15, 0.16]);
+    arm.add(fore);
+    // Legs: hip, knee
+    const leg = new THREE.Group(), shin = new THREE.Group();
+    leg.position.set(s * 0.14, 0.78, 0);
+    box(leg, WHITE, [0, -0.17, 0], [0.23, 0.34, 0.26]);
+    shin.position.y = -0.37;
+    box(shin, SHADE, [0, 0, -0.02], [0.21, 0.1, 0.25]);
+    box(shin, WHITE, [0, -0.15, 0], [0.22, 0.24, 0.25]);
+    box(shin, accent, [0, -0.1, 0], [0.225, 0.03, 0.255]);
+    box(shin, DARK, [0, -0.345, -0.04], [0.24, 0.13, 0.38]);
+    leg.add(shin);
     g.add(arm, leg);
-    limb[`arm${s}`] = arm;
-    limb[`leg${s}`] = leg;
+    Object.assign(limb, { [`arm${s}`]: arm, [`fore${s}`]: fore, [`leg${s}`]: leg, [`shin${s}`]: shin });
   }
   g.userData.limb = limb;
   return g;
+}
+
+// stride: phase of the walk; amount: 0 standing to 1 running; pose: crouch, air, held, swing (0..1), pitch
+function animateAstronaut(limb, stride, amount, { crouch, air, held, swing, pitch }, now) {
+  for (const s of [-1, 1]) {
+    const w = Math.sin(stride + (s < 0 ? Math.PI : 0)), lift = Math.max(0, Math.cos(stride + (s < 0 ? Math.PI : 0)));
+    limb[`leg${s}`].rotation.x = w * 0.75 * amount + crouch * 0.95 + air * (s < 0 ? 0.7 : 0.15);
+    limb[`shin${s}`].rotation.x = -lift * 1.0 * amount - crouch * 1.5 - air * 0.8;
+    limb[`arm${s}`].rotation.x = -w * 0.65 * amount + 0.05 + Math.sin(now * 1.6) * 0.02;
+    limb[`arm${s}`].rotation.z = s * (0.09 + air * 0.5);
+    limb[`fore${s}`].rotation.x = 0.25 + amount * 0.7;
+  }
+  if (held) { limb.arm1.rotation.x = 0.75 + pitch * 0.4; limb.fore1.rotation.x = 0.75; }
+  if (swing) { limb.arm1.rotation.x = 2.6 - Math.sin((1 - swing) * Math.PI / 2) * 2.2; limb.fore1.rotation.x = 0.3; }
+  limb.head.rotation.x = pitch * 0.6;
 }
 
 function itemModel(item) {
@@ -201,45 +267,6 @@ function monsterModel(type) {
   return g;
 }
 
-// ---------------------------------------------------------------- ship
-function buildShip() {
-  const g = new THREE.Group(), hull = { tex: 'metal' }, y0 = SHIP.floor, h = SHIP.height;
-  const wall = (x, y, z, sx, sy, sz, c = '#8b979b') => part(g, 'box', c, [x, y, z], [sx, sy, sz], hull);
-  wall(0, y0 - 0.15, 0, 8.6, 0.3, 12.6, '#5d6568');
-  wall(0, y0 + h + 0.15, 0, 8.6, 0.3, 12.6, '#6f7a7e');
-  wall(-4.15, y0 + h / 2, 0, 0.3, h, 12.6);
-  wall(4.15, y0 + h / 2, 0, 0.3, h, 12.6);
-  wall(0, y0 + 0.5, -6.15, 8, 1, 0.3);            // below the window
-  wall(0, y0 + h - 0.3, -6.15, 8, 0.6, 0.3);      // above it
-  for (const x of [-3.6, 0, 3.6]) wall(x, y0 + h / 2, -6.15, x ? 0.8 : 0.18, h, 0.3);
-  const side = 4.3 - SHIP.doorHalf;
-  for (const s of [-1, 1]) wall(s * (SHIP.doorHalf + side / 2), y0 + h / 2, 6.15, side, h, 0.3);
-  wall(0, y0 + h - 0.25, 6.15, SHIP.doorHalf * 2, 0.5, 0.3);
-  for (const s of [-1, 1]) {
-    wall(s * 4.9, 1.6, 2, 1.3, 1.8, 6, '#c26a2c');  // engine pods
-    part(g, 'cyl', '#2c3033', [s * 4.9, 1.6, 5.4], [1.3, 1, 1.3], {}, [Math.PI / 2, 0, 0]);
-    for (const z of [-4.5, 4]) part(g, 'cyl', '#4b5255', [s * 3.6, 0.4, z], [0.3, 1, 0.3]);
-    part(g, 'box', '#2f3a3f', [s * 3.45, y0 + 0.5, -4.2], [1.1, 1, 1.2], hull);
-    part(g, 'box', '#59d6c4', [s * 3.95, y0 + 2.5, 1], [0.06, 0.08, 6], { glow: true });
-    part(g, 'box', '#39454a', [s * 3.8, y0 + 0.9, 3.4], [0.36, 0.06, 3.4]);
-  }
-  part(g, 'box', '#d5fff4', [0, y0 + h - 0.05, 0], [0.5, 0.06, 6], { glow: true });
-  const ramp = part(g, 'box', '#6b7478', [0, 0.42, 8.4], [SHIP.doorHalf * 2, 0.12, 4.35], hull, [Math.atan(1 / 4.2), 0, 0]);
-  const door = part(g, 'box', '#c26a2c', [0, y0 + 1.35, 6.15], [SHIP.doorHalf * 2, 2.7, 0.16], hull);
-  const lever = new THREE.Group();
-  lever.position.set(-3.3, y0 + 1, -4.2);
-  part(lever, 'cyl', '#c9cdcf', [0, 0.25, 0], [0.07, 0.5, 0.07]);
-  part(lever, 'ball', '#e23b2b', [0, 0.54, 0], [0.2, 0.2, 0.2]);
-  g.add(lever);
-  part(g, 'box', '#23282b', [3.6, y0 + 1.35, -4.2], [0.16, 0.7, 1], hull);
-  const screen = part(g, 'plane', '#0f4d3a', [3.51, y0 + 1.36, -4.2], [0.85, 0.55, 1], { glow: true }, [0, -Math.PI / 2, 0]);
-  const add = (s, x, y, z, ry) => { s.position.set(x, y, z); s.rotation.y = ry; g.add(s); };
-  add(sign('LAUNCH', '#ffb35c', 1, 0.25), -3.98, y0 + 1.8, -4.2, Math.PI / 2);
-  add(sign('TERMINAL', '#7dffd0', 1, 0.25), 3.98, y0 + 2, -4.2, -Math.PI / 2);
-  add(sign('ASTRONAUTS', '#ffb35c', 2.6, 0.4), 0, y0 + h - 0.25, 6.31, 0);
-  return { group: g, door, ramp, lever, screen };
-}
-
 // ---------------------------------------------------------------- the view
 export class View {
   constructor(canvas) {
@@ -262,13 +289,11 @@ export class View {
     this.hemi = new THREE.HemisphereLight('#ffffff', '#333333', 1);
     this.sun = new THREE.DirectionalLight('#ffffff', 1);
     this.sun.position.set(40, 60, -45);
-    this.shipLight = new THREE.PointLight('#bff5ea', 14, 13, 1.6);
+    this.shipLight = new THREE.PointLight('#eef6f2', 14, 13, 1.6);
     this.shipLight.position.set(0, 3.4, 0);
     this.lamps = Array.from({ length: 5 }, () => new THREE.PointLight('#ffd9a0', 0, 15, 1.5));
     this.flash = this.#beam();
-    this.flash.position.set(0.2, -0.15, 0);
-    this.flash.target.position.set(0, -0.05, -5);
-    this.cam.add(this.flash, this.flash.target);
+    this.scene.add(this.flash, this.flash.target);
     this.beams = [0, 1].map(() => this.#beam());
     this.scene.add(this.hemi, this.sun, this.shipLight, ...this.lamps, ...this.beams, ...this.beams.map((b) => b.target));
     this.lampSpots = [];
@@ -291,10 +316,6 @@ export class View {
     this.boltTime = 0;
 
     this.ents = new Map();
-    this.hand = new THREE.Group();
-    this.hand.position.set(0.34, -0.36, -0.62);
-    this.cam.add(this.hand);
-    this.swing = 0;
     this.shake = 0;
     this.#post();
     this.resize();
@@ -460,16 +481,7 @@ export class View {
   }
   warn(x, z) { this.charge.position.set(x, this.level.ground(x, z, false) + 0.1, z); this.charge.visible = true; }
 
-  setHeld(item) {
-    if (this.heldId === (item?.id || 0)) return;
-    this.heldId = item?.id || 0;
-    this.hand.clear();
-    if (!item) return;
-    const m = itemModel(item);
-    m.scale.setScalar(item.kind === 'body' ? 0.35 : 0.62);
-    if (item.kind === 'shovel') m.rotation.set(0.9, 0.2, 0);
-    this.hand.add(m);
-  }
+  swing(id) { const e = this.ents.get(`p${id}`); if (e) e.swing = 1; }
 
   #ent(key, data, make) {
     let e = this.ents.get(key);
@@ -482,8 +494,8 @@ export class View {
     return e;
   }
 
-  #follow(e, to, dt) {
-    const px = e.x, pz = e.z, k = 1 - Math.exp(-dt * 12);
+  #follow(e, to, dt, k = 1 - Math.exp(-dt * 12)) {
+    const px = e.x, pz = e.z;
     if (e.inside !== to.inside || Math.hypot(to.x - e.x, to.z - e.z) > 8) { e.x = to.x; e.z = to.z; e.y = to.y; e.inside = to.inside; }
     e.x += (to.x - e.x) * k;
     e.y += (to.y - e.y) * k;
@@ -495,7 +507,7 @@ export class View {
     e.model.rotation.y = e.yaw;
   }
 
-  // cam: { x, y, z, yaw, pitch, inside, light, bob, selfId }
+  // cam: { x, y, z, yaw, pitch, inside, light, selfId, body: the astronaut being followed, close: hide them }
   update(dt, now, S, cam) {
     const level = this.level, g = S.g;
     this.frame = (this.frame || 0) + 1;
@@ -503,7 +515,7 @@ export class View {
     const orbit = !level.planet;
     this.shake = Math.max(flying && !cam.inside ? (g.phase === 'landing' ? 0.05 : 0.025) : 0, this.shake - dt * 0.3);
     const j = () => (Math.random() - 0.5) * this.shake;
-    this.cam.position.set(cam.x + j(), cam.y + j() + Math.sin(cam.bob * 2) * 0.03, cam.z + j());
+    this.cam.position.set(cam.x + j(), cam.y + j(), cam.z + j());
     this.cam.rotation.set(cam.pitch, cam.yaw, 0);
 
     this.outside.visible = !cam.inside;
@@ -515,6 +527,11 @@ export class View {
     this.ship.door.position.y = M.lerp(this.ship.door.position.y, SHIP.floor + (open ? 4.0 : 1.35), k);
     this.ship.door.visible = this.ship.door.position.y < SHIP.floor + 3.7;
     this.ship.ramp.visible = !orbit;
+    this.ship.update(now, g);
+    // Through the windows, the ground rises to meet you and falls away again.
+    const aboard = !cam.inside && Math.abs(cam.x) < 4.2 && Math.abs(cam.z) < 6.2;
+    const height = g.phase === 'landing' ? (S.timer / 5) ** 2 * 130 : g.phase === 'leaving' && aboard ? Math.max(0, 1 - S.timer / 2) ** 2 * 90 : 0;
+    this.terrain.position.y = M.lerp(this.terrain.position.y, -height, height ? k : 1);
     this.ship.lever.rotation.x = M.lerp(this.ship.lever.rotation.x, orbit ? 0.6 : -0.6, k);
     level.fac?.doors.forEach((d, i) => { const m = this.doors[i]; m.position.y = M.lerp(m.position.y, d.open ? WALL * 1.46 : WALL / 2, k); });
 
@@ -523,23 +540,23 @@ export class View {
     // Players
     let beam = 0;
     for (const p of S.pl) {
-      if (!p.alive || p.id === cam.selfId) continue;
-      const e = this.#ent(`p${p.id}`, p, () => astronaut(p.color));
-      this.#follow(e, p, dt);
-      e.model.visible = p.inside === cam.inside;
-      const { limb } = e.model.userData, s = Math.sin(e.walk * 1.3) * Math.min(1, e.spd / 3) * 0.8;
-      limb['leg-1'].rotation.x = s; limb.leg1.rotation.x = -s; limb['arm-1'].rotation.x = -s;
-      const held = S.items.get(p.slots[p.sel]);
-      limb.arm1.rotation.x = held ? 1.2 : s;
-      limb.head.rotation.x = p.pitch * 0.7;
-      e.model.scale.y = M.lerp(e.model.scale.y, p.mv === 1 ? 0.75 : 1, 0.2);
+      if (!p.alive) continue;
+      const e = this.#ent(`p${p.id}`, p, () => astronaut(p.color)), own = p.id === cam.selfId;
+      if (own) { this.#follow(e, cam.body, dt, 1); e.model.rotation.y = e.yaw = cam.body.yaw; } else this.#follow(e, p, dt);
+      e.model.visible = p.inside === cam.inside && !(own && cam.close);
+      const { limb } = e.model.userData, held = S.items.get(p.slots[p.sel]), crouch = p.mv === 1 || (own && cam.body.crouch);
+      e.crouch = M.lerp(e.crouch || 0, crouch ? 1 : 0, k);
+      e.air = M.lerp(e.air || 0, e.y > level.ground(e.x, e.z, e.inside) + 0.25 ? 1 : 0, k);
+      e.swing = Math.max(0, (e.swing || 0) - dt * 2.4);
+      animateAstronaut(limb, e.walk * 1.15, Math.min(1, e.spd / 5) * (1 - e.air), { crouch: e.crouch, air: e.air, held: !!held, swing: e.swing, pitch: p.pitch }, now);
+      e.model.position.y -= e.crouch * 0.3;
       if (e.held !== (held?.id || 0)) {
         e.held = held?.id || 0;
-        if (e.heldModel) limb.arm1.remove(e.heldModel);
+        if (e.heldModel) limb.fore1.remove(e.heldModel);
         e.heldModel = held ? itemModel(held) : null;
-        if (held) { e.heldModel.position.set(0, -0.68, 0); e.heldModel.rotation.x = -1.2; if (held.kind === 'body') e.heldModel.scale.setScalar(0.6); limb.arm1.add(e.heldModel); }
+        if (held) { e.heldModel.position.set(0, -0.42, -0.04); e.heldModel.rotation.x = held.kind === 'shovel' ? -1.25 : -1.5; e.heldModel.scale.setScalar(held.kind === 'body' ? 0.5 : 0.8); limb.fore1.add(e.heldModel); }
       }
-      if (p.light && e.model.visible && beam < this.beams.length) {
+      if (p.light && !own && e.model.visible && beam < this.beams.length) {
         const b = this.beams[beam++], fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
         b.intensity = p.light === 2 ? 55 : 28;
         b.position.set(e.x + fx * 0.4, e.y + 1.6, e.z + fz * 0.4);
@@ -573,12 +590,6 @@ export class View {
       e.model.visible = item.inside === cam.inside;
     }
     for (const [key, e] of this.ents) if (e.seen !== this.frame) { this.scene.remove(e.model); this.ents.delete(key); }
-
-    // Held item
-    this.swing = Math.max(0, this.swing - dt * 2.6);
-    this.hand.visible = cam.showHand;
-    this.hand.rotation.x = -Math.sin(this.swing * Math.PI) * 1.3;
-    this.hand.position.y = -0.36 + Math.sin(cam.bob) * 0.015;
   }
 
   #light(dt, now, S, cam, orbit) {
@@ -589,9 +600,19 @@ export class View {
     this.bolt.visible = this.boltTime > 0 && !cam.inside;
     if (cam.inside) this.charge.visible = false;
     this.flash.intensity = cam.light === 2 ? 60 : cam.light ? 26 : 0;
+    if (cam.body) { // the helmet lamp points where the camera is looking
+      const b = cam.body, c = Math.cos(cam.pitch), d = [-Math.sin(cam.yaw) * c, Math.sin(cam.pitch), -Math.cos(cam.yaw) * c];
+      this.flash.position.set(b.x + d[0] * 0.5, b.y + 1.65, b.z + d[2] * 0.5);
+      this.flash.target.position.set(cam.x + d[0] * 11, cam.y + d[1] * 11, cam.z + d[2] * 11);
+    }
     this.flash.angle = cam.light === 2 ? 0.62 : 0.5;
     this.shipLight.intensity = cam.inside ? 0 : 14;
-    this.lamps.forEach((l) => { l.intensity = 0; });
+    this.lamps.forEach((l) => { l.intensity = 0; l.color.set('#ffd9a0'); });
+    if (!cam.inside) [['#59d6ff', 0, 2.9, -4.9, 9], ['#dcefeb', -2.6, 2.6, 4.9, 4], ['#dcefeb', 2.6, 2.6, 4.9, 4], ['#ffb45a', 0, 3.4, -1.5, 8]].forEach(([c, x, y, z, i], n) => {
+      this.lamps[n].color.set(c);
+      this.lamps[n].position.set(x, y, z);
+      this.lamps[n].intensity = i;
+    });
 
     if (cam.inside) {
       background.set('#040506');
@@ -620,7 +641,7 @@ export class View {
       this.stars.visible = this.globe.visible = true;
       this.stars.material.opacity = 1;
       this.stars.position.set(0, 0, 0);
-      this.globe.material.color.set(PLANETS[S.g.planet].ground).multiplyScalar(1.8);
+      this.globe.material.color.set(PLANETS[S.g.planet].ground).multiplyScalar(3.2);
       this.globe.rotation.y = now * 0.02;
       return;
     }

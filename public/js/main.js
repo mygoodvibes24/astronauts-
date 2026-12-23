@@ -87,7 +87,7 @@ function onMessage(m) {
   else if (m.e === 'chat') log(m.m, m.from + (m.dead ? ' (dead)' : ''), SUIT_COLORS[m.color]);
   else if (m.e === 'hurt') me.hurt = 1;
   else if (m.e === 'died') { me.cause = m.cause; me.light = false; audio.play('died'); closeTerminal(); }
-  else if (m.e === 'swing' && m.id === session.id) view.swing = 1;
+  else if (m.e === 'swing') view.swing(m.id);
   else if (m.e === 'charge') { view.warn(m.x, m.z); sound3d({ s: 'charge', ...m, inside: false }, 60); }
   else if (m.e === 'bolt') { view.strike(m.x, m.z); if (!me.inside) sound3d({ s: 'bolt', ...m, inside: false }, 200); }
   else if (m.e === 'report') showReport(m);
@@ -241,7 +241,7 @@ addEventListener('mousemove', (e) => {
   if (!mouseLocked()) return;
   const k = 0.0022 * settings.sens;
   me.yaw -= e.movementX * k;
-  me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - e.movementY * k));
+  me.pitch = Math.max(-1.25, Math.min(0.95, me.pitch - e.movementY * k));
 });
 addEventListener('wheel', (e) => { if (locked() && isAlive() && e.deltaY) select((me.sel + (e.deltaY > 0 ? 1 : SLOTS - 1)) % SLOTS); });
 addEventListener('mousedown', (e) => {
@@ -293,7 +293,7 @@ function gamepadFrame(dt, now) {
   if (session && locked()) {
     const k = 2.7 * settings.sens * dt;
     me.yaw -= pad.lookX * Math.abs(pad.lookX) ** 0.5 * k;
-    me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - pad.lookY * Math.abs(pad.lookY) ** 0.5 * k * 0.75));
+    me.pitch = Math.max(-1.25, Math.min(0.95, me.pitch - pad.lookY * Math.abs(pad.lookY) ** 0.5 * k * 0.75));
     for (const b of p.up) press(buttonName(b), false);
     for (const b of p.down) press(buttonName(b), true);
     return;
@@ -336,7 +336,7 @@ if (TOUCH) {
       if (!locked()) return;
       const k = 0.0052 * settings.sens;
       me.yaw -= dx * k;
-      me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * k));
+      me.pitch = Math.max(-1.25, Math.min(0.95, me.pitch - dy * k));
     },
     slot(i) { if (locked() && isAlive()) select(i); },
   });
@@ -383,13 +383,15 @@ function targets() {
   return list;
 }
 
+// The thing nearest the crosshair that the astronaut can reach.
 function aimed() {
-  const fx = -Math.sin(me.yaw) * Math.cos(me.pitch), fy = Math.sin(me.pitch), fz = -Math.cos(me.yaw) * Math.cos(me.pitch);
+  const c = camera(), fx = -Math.sin(c.yaw) * Math.cos(c.pitch), fy = Math.sin(c.pitch), fz = -Math.cos(c.yaw) * Math.cos(c.pitch);
   let best = null, score = 0.8;
   for (const t of targets()) {
-    const dx = t.x - me.x, dy = t.y - me.y - me.eye, dz = t.z - me.z, d = Math.hypot(dx, dy, dz);
-    if (Math.hypot(dx, dz) > t.reach) continue;
-    const dot = d < 0.3 ? 1 : (dx * fx + dy * fy + dz * fz) / d;
+    if (Math.hypot(t.x - me.x, t.z - me.z) > t.reach) continue;
+    const dx = t.x - c.x, dy = t.y - c.y, dz = t.z - c.z, d = Math.hypot(dx, dy, dz) || 1;
+    const near = Math.hypot(t.x - me.x, t.z - me.z) < 0.8 ? 0.12 : 0; // things at your feet are easy to grab
+    const dot = (dx * fx + dy * fy + dz * fz) / d + near;
     if (dot > score) { score = dot; best = t; }
   }
   return best;
@@ -473,17 +475,54 @@ function move(dt) {
   if (!me.battery) me.light = false;
 }
 
+// Is this point inside something the camera should not enter?
+function blocked(x, y, z, inside) {
+  if (inside) {
+    const f = level.fac;
+    if (!f || y > 3.35 || y < 0.15) return true;
+    const [cx, cz] = f.cellOf(x, z), c = cz * f.n + cx;
+    for (const [i, j] of [[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) if (!f.at(...f.cellOf(x + i, z + j))) return true;
+    const d = f.doorAt.get(c);
+    if (d && !d.open && Math.abs(d.axis === 'x' ? x - d.x : z - d.z) < 0.35) return true;
+    return y < 2.6 && f.props.has(c) && Math.abs(x - (cx + 0.5) * 4) < 1 && Math.abs(z - (cz + 0.5) * 4) < 1;
+  }
+  const open = S.g.phase === 'landed' || S.g.phase === 'leaving';
+  if (Math.abs(z) < 5.7 && Math.abs(x) < 3.6 && y > 1.15 && y < 4 - Math.max(0, Math.abs(x) - 2.8)) return z < -5.2;
+  if (open && z >= 5.7 && z < 7 && Math.abs(x) < 1.5 && y < 3.5) return y < level.ground(x, z, false) + 0.2; // the doorway
+  if (!level.planet) return true;
+  if (Math.abs(x) < 6.6 && z > -11.3 && z < 6.5 && y < 5.8) return true;
+  const b = level.building;
+  if (Math.abs(x - b.x) < 11.3 && Math.abs(z - b.z) < 7.3 && y < b.h + 0.5) return true;
+  if (y < level.ground(x, z, false) + 0.2) return true;
+  return level.rocks.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 0.2 && y < level.terrain(k.x, k.z) + k.r * 1.2);
+}
+
+// Over-the-shoulder camera that slides in when something is in the way.
+let camDist = 2.8;
+function follow(b, extra) {
+  const c = Math.cos(b.pitch), fx = -Math.sin(b.yaw) * c, fy = Math.sin(b.pitch), fz = -Math.cos(b.yaw) * c;
+  const rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw), hy = b.y + b.eye + 0.18;
+  const drop = fy > 0 ? fy * 0.3 : fy; // looking up should not push the camera into the floor
+  let side = 0, dist = 0;
+  while (side < 0.55 && !blocked(b.x + rx * (side + 0.1), hy, b.z + rz * (side + 0.1), b.inside)) side += 0.05;
+  const ox = b.x + rx * side, oz = b.z + rz * side;
+  while (dist < 2.8 && !blocked(ox - fx * (dist + 0.15), hy - drop * (dist + 0.15), oz - fz * (dist + 0.15), b.inside)) dist += 0.1;
+  camDist = dist < camDist ? dist : camDist + (dist - camDist) * 0.12;
+  return { x: ox - fx * camDist, y: hy - drop * camDist, z: oz - fz * camDist, yaw: b.yaw, pitch: b.pitch, inside: b.inside, body: b, close: camDist < 1.05, ...extra };
+}
+
 function camera() {
-  if (isAlive()) return { x: me.x, y: me.y + me.eye, z: me.z, yaw: me.yaw, pitch: me.pitch, inside: me.inside, light: me.lightLevel || 0, bob: me.bob, selfId: session?.id, showHand: true };
+  if (isAlive()) return follow(me, { light: me.lightLevel || 0, selfId: session?.id });
   const others = S.pl.filter((p) => p.alive);
-  if (!others.length) return { x: me.x, y: me.y + 0.4, z: me.z, yaw: me.yaw, pitch: me.pitch, inside: me.inside, light: 0, bob: 0, selfId: session?.id };
-  const p = others[me.watch % others.length], e = view.ents.get(`p${p.id}`) || p;
+  // Nobody left to watch: look down at where you fell.
+  if (!others.length) return follow({ ...me, eye: 0.7, pitch: Math.min(-0.35, me.pitch) }, { light: 0 });
+  const p = others[me.watch % others.length];
   me.watching = p.name;
-  // Smooth the view ourselves because the watched player's own model is hidden.
+  // Smooth the watched player, whose position only arrives a few times a second.
   const v = me.specView && me.specView.id === p.id && me.specView.inside === p.inside ? me.specView : (me.specView = { ...p });
   for (const k of ['x', 'y', 'z', 'pitch']) v[k] += (p[k] - v[k]) * 0.2;
   v.yaw += Math.atan2(Math.sin(p.yaw - v.yaw), Math.cos(p.yaw - v.yaw)) * 0.2;
-  return { x: v.x, y: v.y + EYE, z: v.z, yaw: v.yaw, pitch: v.pitch, inside: p.inside, light: p.light, bob: 0, selfId: p.id, e };
+  return follow({ ...v, eye: EYE, crouch: p.mv === 1 }, { light: p.light, selfId: p.id });
 }
 
 // ---------------------------------------------------------------- HUD
@@ -522,7 +561,6 @@ function hud(dt) {
   const t = alive && locked() ? aimed() : null;
   text('prompt', t ? `${padMode ? (pad.playstation ? '[SQUARE] ' : '[X] ') : TOUCH ? '' : '[E] '}${t.label}` : '');
   if (TOUCH) touchHud(alive, p, !!t);
-  view.setHeld(alive ? S.items.get(p.slots[me.sel]) : null);
   if (!$('crew').hidden) text('crew', `CREW\n\n${S.pl.map((q) => `${(q.name + (q.id === session.id ? ' (you)' : '')).padEnd(24)}${q.alive ? 'ALIVE' : 'DEAD'}`).join('\n')}`);
 
   me.scan = Math.max(0, me.scan - dt);
@@ -607,7 +645,7 @@ function frame(t) {
     }
     me.hurt = Math.max(0, me.hurt - dt * 1.4);
   }
-  const c = session ? camera() : { x: 7 + Math.sin(now * 0.05) * 3, y: 3.5, z: 17, yaw: 0.36 + Math.sin(now * 0.05) * 0.12, pitch: -0.03, inside: false, light: 0, bob: 0 };
+  const c = session ? camera() : { x: -15 + Math.sin(now * 0.1) * 2, y: 5.5, z: -19, yaw: -2.47 + Math.sin(now * 0.1) * 0.08, pitch: -0.1, inside: false, light: 0 };
   view.update(dt, now, S, c);
   if (session) { hud(dt); sounds(dt, c); }
   view.render(now, Math.max(me.hurt, isAlive() ? 0 : 0.35));
