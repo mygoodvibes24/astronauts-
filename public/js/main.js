@@ -142,6 +142,7 @@ async function begin(how) {
 function toMenu(reason = '') {
   session?.close();
   session = null;
+  audio.ambience({});
   document.exitPointerLock?.();
   for (const id of ['hud', 'pause', 'terminal', 'crew', 'report', 'over', 'chat']) $(id).hidden = true;
   $('menu').hidden = false;
@@ -452,12 +453,19 @@ function sounds(dt, c) {
 }
 
 // ---------------------------------------------------------------- main loop
-let last = performance.now();
+// A solo game freezes behind the pause screen. Co-op keeps going, since others are still playing.
+function updatePause() {
+  const paused = !!session && !session.code && !$('pause').hidden;
+  if (session && session.paused !== paused) { session.paused = paused; audio.setPaused(paused); }
+  return paused;
+}
+
+let last = performance.now(), clock = 0;
 function frame(t) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, Math.max(0, (t - last) / 1000)), now = t / 1000;
+  const paused = updatePause(), dt = paused ? 0 : Math.min(0.1, Math.max(0, (t - last) / 1000)), now = clock += dt;
   last = t;
-  if (session) {
+  if (session && !paused) {
     if (isAlive()) {
       move(dt);
       me.sendIn -= dt;

@@ -11,6 +11,7 @@ export class Session {
     this.code = null;
     this.sim = null;
     this.ws = null;
+    this.paused = false; // only ever set in solo games
   }
 
   startSolo(name) { this.#startSim(name); }
@@ -31,7 +32,7 @@ export class Session {
     let last = performance.now();
     this.ticker = setInterval(() => {
       const now = performance.now();
-      this.sim.update((now - last) / 1000);
+      if (!this.paused) this.sim.update((now - last) / 1000);
       last = now;
     }, 33);
   }

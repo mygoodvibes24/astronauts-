@@ -13,7 +13,7 @@ npm start
 
 Open http://localhost:3000 in a desktop browser, enter a name and choose **PLAY**.
 
-Keep the tab visible while you play, because browsers slow down hidden tabs.
+Pressing Esc or switching to another window pauses the game.
 
 ## How a run works
 
@@ -35,7 +35,7 @@ Each body left behind costs 10% of your credits. Progress is not saved between s
 | 1-4 or wheel | Choose item |
 | Left click / right click | Use held item / scan |
 | F | Flashlight (recharges on the ship) |
-| Esc | Pause menu (the game keeps running) |
+| Esc | Pause |
 
 ## Monsters (spoilers)
 

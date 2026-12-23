@@ -19,6 +19,7 @@ export class Audio {
       engine: this.#bedNoise(110, 0.8, 3), chase: this.#bedTones([98, 103.8, 146.8, 155.6], 'sawtooth', 700, 5.5),
     };
   }
+  setPaused(p) { if (p) this.ctx?.suspend(); else this.ctx?.resume(); }
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
 
   #bedNoise(freq, q, lfo) {
