@@ -3,7 +3,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { PLANETS } from './config.js';
 import { SHIP } from './level.js';
-import { astronaut, mat, part, sign, texture } from './render.js';
+import { mat, part, sign, texture } from './render.js';
+import { astronaut } from './suit.js';
 
 const Y = SHIP.floor, TOP = SHIP.floor + SHIP.height;
 const HULL = '#e6eae8', WHITE = '#c3c9c8', GREY = '#79858a', DARK = '#30383d', ORANGE = '#d0702c', CYAN = '#5ff0dc', AMBER = '#ffb45a';
@@ -27,7 +28,7 @@ function merge(group) {
   const inverse = group.matrixWorld.clone().invert(), sets = new Map(), out = new THREE.Group();
   group.traverse((o) => { if (o.isMesh) { if (!sets.has(o.material)) sets.set(o.material, []); sets.get(o.material).push(o); } });
   for (const [material, meshes] of sets) {
-    const data = { position: [], normal: [], uv: [] };
+    const data = { position: [], normal: [], uv: [], ...(material.vertexColors && { color: [] }) };
     for (const m of meshes) {
       const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(inverse.clone().multiply(m.matrixWorld));
       for (const k of Object.keys(data)) for (const v of geo.attributes[k].array) data[k].push(v);

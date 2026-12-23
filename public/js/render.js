@@ -1,8 +1,9 @@
 // Draws the world at low resolution, then adds dithering, grain and a vignette for the retro look.
 import * as THREE from '../vendor/three.module.js';
-import { CELL, DUSK, DAY_START, PLANETS, SUIT_COLORS, itemDef } from './config.js';
+import { CELL, DUSK, DAY_START, PLANETS, itemDef } from './config.js';
 import { SHIP, rng } from './level.js';
 import { buildShip } from './ship.js';
+import { animateAstronaut, astronaut } from './suit.js';
 import { TOUCH } from './touch.js';
 
 const LINES = TOUCH ? 320 : 400; // vertical resolution of the 3D view
@@ -95,100 +96,6 @@ export function sign(text, color = '#9dffd2', w = 2, h = 0.5) {
 }
 
 // ---------------------------------------------------------------- models
-// A bulky white exploration suit. The crew colour shows on the arm bands, patch and helmet stripe.
-export function astronaut(color) {
-  const g = new THREE.Group(), accent = SUIT_COLORS[color], limb = {};
-  const WHITE = '#d3d1c8', SHADE = '#a5a59f', DARK = '#33383c', METAL = '#7d868b';
-  const box = (to, c, p, s, r) => part(to, 'box', c, p, s, {}, r);
-
-  // Torso
-  box(g, WHITE, [0, 1.17, 0], [0.54, 0.46, 0.34]);
-  box(g, WHITE, [0, 0.9, 0], [0.46, 0.2, 0.31]);
-  box(g, SHADE, [0, 0.995, 0], [0.5, 0.05, 0.335]);
-  box(g, DARK, [0, 0.79, 0], [0.49, 0.08, 0.34]);
-  box(g, METAL, [0, 0.79, -0.18], [0.12, 0.07, 0.03]);
-  // Chest control unit, straps and patch
-  box(g, SHADE, [0, 1.12, -0.2], [0.28, 0.19, 0.1]);
-  box(g, DARK, [0, 1.15, -0.255], [0.2, 0.07, 0.02]);
-  part(g, 'box', '#5ff0dc', [-0.05, 1.15, -0.268], [0.07, 0.035, 0.01], { glow: true });
-  part(g, 'box', '#ff5a3c', [0.06, 1.15, -0.268], [0.03, 0.035, 0.01], { glow: true });
-  for (const x of [-0.07, 0, 0.07]) box(g, METAL, [x, 1.075, -0.26], [0.035, 0.035, 0.03]);
-  for (const s of [-1, 1]) box(g, DARK, [s * 0.18, 1.22, -0.005], [0.06, 0.38, 0.36]);
-  box(g, accent, [-0.2, 1.33, -0.18], [0.1, 0.07, 0.02]);
-  // Life-support pack
-  box(g, WHITE, [0, 1.16, 0.3], [0.48, 0.6, 0.24]);
-  box(g, SHADE, [0, 1.49, 0.29], [0.4, 0.08, 0.2]);
-  box(g, SHADE, [0, 0.89, 0.31], [0.38, 0.08, 0.2]);
-  for (const s of [-1, 1]) {
-    part(g, 'cyl', METAL, [s * 0.13, 1.14, 0.44], [0.17, 0.42, 0.17]);
-    box(g, accent, [s * 0.13, 1.27, 0.445], [0.175, 0.04, 0.175]);
-  }
-  part(g, 'box', '#ffcf66', [0, 1.4, 0.43], [0.1, 0.04, 0.03], { glow: true });
-
-  // Helmet: wide clear visor with a lit face inside
-  part(g, 'cyl', METAL, [0, 1.42, 0], [0.38, 0.07, 0.38]);
-  const head = limb.head = new THREE.Group();
-  head.position.y = 1.63;
-  part(head, 'ball', WHITE, [0, 0, 0.02], [0.52, 0.5, 0.52]);
-  box(head, SHADE, [0, 0.02, -0.17], [0.42, 0.34, 0.12]);
-  box(head, '#10181c', [0, 0.02, -0.215], [0.36, 0.28, 0.06]);
-  box(head, '#b98463', [0, 0.0, -0.235], [0.17, 0.2, 0.04]);
-  box(head, '#3b2a20', [0, 0.105, -0.237], [0.18, 0.05, 0.045]);
-  for (const s of [-1, 1]) {
-    box(head, '#1b1512', [s * 0.045, 0.03, -0.258], [0.03, 0.02, 0.01]);
-    part(head, 'box', '#e9fbff', [s * 0.16, 0.02, -0.25], [0.018, 0.2, 0.012], { glow: true });
-    box(head, DARK, [s * 0.25, 0, 0.02], [0.05, 0.17, 0.17]);
-  }
-  part(head, 'box', '#9fd8e8', [0, 0.02, -0.27], [0.36, 0.28, 0.01], { transparent: true, opacity: 0.22 });
-  box(head, accent, [0, 0.24, 0.03], [0.08, 0.04, 0.32]);
-  part(head, 'box', '#fff3c4', [0.27, 0.13, -0.1], [0.06, 0.07, 0.12], { glow: true });
-  g.add(head);
-
-  for (const s of [-1, 1]) {
-    // Arms: shoulder, elbow
-    const arm = new THREE.Group(), fore = new THREE.Group();
-    arm.position.set(s * 0.36, 1.32, 0);
-    part(arm, 'ball', WHITE, [0, -0.01, 0], [0.26, 0.25, 0.27]);
-    box(arm, WHITE, [s * 0.01, -0.16, 0], [0.18, 0.26, 0.2]);
-    box(arm, accent, [s * 0.01, -0.15, 0], [0.19, 0.05, 0.21]);
-    fore.position.set(s * 0.01, -0.29, 0);
-    box(fore, SHADE, [0, 0, 0], [0.16, 0.06, 0.18]);
-    box(fore, WHITE, [0, -0.14, 0], [0.17, 0.23, 0.19]);
-    part(fore, 'cyl', METAL, [0, -0.265, 0], [0.18, 0.04, 0.18]);
-    box(fore, DARK, [0, -0.35, 0], [0.13, 0.15, 0.16]);
-    arm.add(fore);
-    // Legs: hip, knee
-    const leg = new THREE.Group(), shin = new THREE.Group();
-    leg.position.set(s * 0.14, 0.78, 0);
-    box(leg, WHITE, [0, -0.17, 0], [0.23, 0.34, 0.26]);
-    shin.position.y = -0.37;
-    box(shin, SHADE, [0, 0, -0.02], [0.21, 0.1, 0.25]);
-    box(shin, WHITE, [0, -0.15, 0], [0.22, 0.24, 0.25]);
-    box(shin, accent, [0, -0.1, 0], [0.225, 0.03, 0.255]);
-    box(shin, DARK, [0, -0.345, -0.04], [0.24, 0.13, 0.38]);
-    leg.add(shin);
-    g.add(arm, leg);
-    Object.assign(limb, { [`arm${s}`]: arm, [`fore${s}`]: fore, [`leg${s}`]: leg, [`shin${s}`]: shin });
-  }
-  g.userData.limb = limb;
-  return g;
-}
-
-// stride: phase of the walk; amount: 0 standing to 1 running; pose: crouch, air, held, swing (0..1), pitch
-function animateAstronaut(limb, stride, amount, { crouch, air, held, swing, pitch }, now) {
-  for (const s of [-1, 1]) {
-    const w = Math.sin(stride + (s < 0 ? Math.PI : 0)), lift = Math.max(0, Math.cos(stride + (s < 0 ? Math.PI : 0)));
-    limb[`leg${s}`].rotation.x = w * 0.75 * amount + crouch * 0.95 + air * (s < 0 ? 0.7 : 0.15);
-    limb[`shin${s}`].rotation.x = -lift * 1.0 * amount - crouch * 1.5 - air * 0.8;
-    limb[`arm${s}`].rotation.x = -w * 0.65 * amount + 0.05 + Math.sin(now * 1.6) * 0.02;
-    limb[`arm${s}`].rotation.z = s * (0.09 + air * 0.5);
-    limb[`fore${s}`].rotation.x = 0.25 + amount * 0.7;
-  }
-  if (held) { limb.arm1.rotation.x = 0.75 + pitch * 0.4; limb.fore1.rotation.x = 0.75; }
-  if (swing) { limb.arm1.rotation.x = 2.6 - Math.sin((1 - swing) * Math.PI / 2) * 2.2; limb.fore1.rotation.x = 0.3; }
-  limb.head.rotation.x = pitch * 0.6;
-}
-
 function itemModel(item) {
   const g = new THREE.Group(), d = itemDef(item.kind), c = d.color;
   switch (d.shape) {
@@ -549,12 +456,12 @@ export class View {
       e.air = M.lerp(e.air || 0, e.y > level.ground(e.x, e.z, e.inside) + 0.25 ? 1 : 0, k);
       e.swing = Math.max(0, (e.swing || 0) - dt * 2.4);
       animateAstronaut(limb, e.walk * 1.15, Math.min(1, e.spd / 5) * (1 - e.air), { crouch: e.crouch, air: e.air, held: !!held, swing: e.swing, pitch: p.pitch }, now);
-      e.model.position.y -= e.crouch * 0.3;
+      e.model.position.y -= e.crouch * 0.22;
       if (e.held !== (held?.id || 0)) {
         e.held = held?.id || 0;
         if (e.heldModel) limb.fore1.remove(e.heldModel);
         e.heldModel = held ? itemModel(held) : null;
-        if (held) { e.heldModel.position.set(0, -0.42, -0.04); e.heldModel.rotation.x = held.kind === 'shovel' ? -1.25 : -1.5; e.heldModel.scale.setScalar(held.kind === 'body' ? 0.5 : 0.8); limb.fore1.add(e.heldModel); }
+        if (held) { e.heldModel.position.set(0, -0.34, -0.03); e.heldModel.rotation.x = held.kind === 'shovel' ? -1.25 : -1.5; e.heldModel.scale.setScalar(held.kind === 'body' ? 0.5 : 0.8); limb.fore1.add(e.heldModel); }
       }
       if (p.light && !own && e.model.visible && beam < this.beams.length) {
         const b = this.beams[beam++], fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
