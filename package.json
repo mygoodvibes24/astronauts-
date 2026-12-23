@@ -1,0 +1,13 @@
+{
+  "name": "astronauts",
+  "version": "1.0.0",
+  "description": "First-person co-op survival horror: an expendable crew scavenges hostile planets to meet quota.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

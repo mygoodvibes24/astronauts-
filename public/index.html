@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTRONAUTS</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="cross"></div>
+  <div id="labels"></div>
+  <div id="prompt"></div>
+  <div class="corner tl">
+    <div class="meter"><span>HEALTH</span><i id="hp"></i></div>
+    <div class="meter"><span>STAMINA</span><i id="stamina"></i></div>
+    <div class="meter"><span>BATTERY</span><i id="battery"></i></div>
+    <div id="weight"></div>
+  </div>
+  <div class="corner tr"><div id="clock"></div><div id="money"></div><div id="room"></div></div>
+  <div id="big"></div>
+  <div id="log"></div>
+  <form id="chat" hidden><input maxlength="120" autocomplete="off" placeholder="Message... (Enter - send, Esc - close)"></form>
+  <div id="slots"></div>
+  <div id="dead" hidden><b>YOU DIED</b><span id="cause"></span><small id="spectate"></small></div>
+</div>
+
+<section id="menu" class="screen">
+  <h1>ASTRONAUTS</h1>
+  <p class="sub">EXPENDABLE CREW WANTED</p>
+  <input id="name" maxlength="16" placeholder="Enter your name" autocomplete="off" aria-label="Your name">
+  <button id="solo">PLAY SOLO</button>
+  <button id="create">CREATE ROOM</button>
+  <form id="joinform"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>JOIN ROOM</button></form>
+  <p id="error" role="alert"></p>
+  <table>
+    <tr><td>WASD / MOUSE</td><td>Move / look</td><td>SHIFT</td><td>Sprint</td></tr>
+    <tr><td>C</td><td>Crouch (quiet)</td><td>SPACE</td><td>Jump</td></tr>
+    <tr><td>E</td><td>Pick up / use</td><td>G</td><td>Drop</td></tr>
+    <tr><td>F</td><td>Flashlight</td><td>1-4 / WHEEL</td><td>Choose item</td></tr>
+    <tr><td>LEFT CLICK</td><td>Use held item</td><td>RIGHT CLICK</td><td>Scan</td></tr>
+    <tr><td>T</td><td>Chat</td><td>TAB</td><td>Crew list</td></tr>
+  </table>
+  <p class="ver">v1.0</p>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <h2 id="pausetitle">CLICK TO LOCK THE MOUSE</h2>
+  <button id="resume">BACK TO GAME</button>
+  <label>VOLUME <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+  <label>MOUSE SPEED <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"></label>
+  <p id="goal"></p>
+  <button id="quit" class="dim">LEAVE GAME</button>
+</section>
+
+<section id="terminal" class="screen" hidden>
+  <header><h2>SHIP TERMINAL</h2><button id="closeterm">CLOSE [E]</button></header>
+  <p id="termstatus"></p>
+  <div class="cols"><div><h3>NAVIGATION</h3><div id="planets"></div></div><div><h3>COMPANY STORE</h3><div id="store"></div></div></div>
+</section>
+
+<div id="crew" hidden></div>
+<div id="report" hidden></div>
+<div id="over" class="screen" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
